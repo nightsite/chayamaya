@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Saya meine Chaya</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #09090b;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: manipulation; /* Verhindert Doppeltipp-Zoom auf Handys */
+        }
+
+        /* Der Container hält alles mittig */
+        #container {
+            width: 90%;
+            max-width: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Basis-Button (wird durch JS ständig mutiert) */
+        #actionBtn {
+            background: rgba(20, 20, 30, 0.8);
+            color: #fff;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 20px 30px;
+            font-size: 1.5rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: center;
+            width: 100%;
+            min-height: 80px;
+            word-wrap: break-word;
+            transition: all 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            user-select: none;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Verrückte Button-Stile, die durchgewechselt werden */
+        .style-neon {
+            box-shadow: 0 0 20px #8a2be2, inset 0 0 15px #8a2be2;
+            border-color: #8a2be2;
+            text-shadow: 0 0 5px #fff, 0 0 10px #8a2be2;
+        }
+        
+        .style-cyber {
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            border: 3px solid #00ffff;
+            box-shadow: 4px 4px 0px #ff00ff;
+            border-radius: 0 !important;
+            background: linear-gradient(45deg, #09090b, #1a1a2e);
+        }
+
+        .style-glass {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+
+        .style-glitch {
+            border: 2px dashed #ff003c;
+            box-shadow: -3px 0 0 #00ffff, 3px 0 0 #ff00ff;
+            background: #09090b;
+        }
+
+        #actionBtn:active {
+            transform: scale(0.85) !important;
+            filter: brightness(1.5);
+        }
+
+        /* Das große Finale */
+        #finaleText {
+            display: none;
+            font-size: clamp(3rem, 12vw, 6rem); /* Passt sich perfekt ans Handy an */
+            font-weight: 900;
+            color: #ffd700;
+            text-align: center;
+            line-height: 1.1;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 
+                0 0 10px #ffd700,
+                0 0 20px #ff8c00,
+                0 0 40px #ff0080,
+                0 0 80px #8a2be2;
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); filter: hue-rotate(0deg); }
+            100% { transform: scale(1.05); filter: hue-rotate(20deg); }
+        }
+
+        /* Hintergrund-Partikel für Vibe */
+        .bg-glow {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(138,43,226,0.15) 0%, rgba(9,9,11,0) 70%);
+            z-index: 1;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-glow" id="glow"></div>
+
+    <div id="container">
+        <button id="actionBtn" class="style-neon">Ja</button>
+        <div id="finaleText">Saya<br>meine<br>Chaya</div>
+    </div>
+
+    <audio id="yayAudio" src="yay.mp3" preload="auto"></audio>
+
+    <script>
+        const btn = document.getElementById('actionBtn');
+        const finaleText = document.getElementById('finaleText');
+        const glow = document.getElementById('glow');
+        const audio = document.getElementById('yayAudio');
+
+        let clickCount = 0;
+        const maxClicks = 100;
+
+        // Vordefinierte Sprüche
+        const phrases = [
+            "Ja", "Sicher?", "100%?", "Hast du dir das komplett überlegt?",
+            "Wirklich?", "Ganz sicher?", "Letzte Chance!", "Okay, du willst es so...",
+            "Bist du dir da GANZ sicher?", "Ist das dein letztes Wort?",
+            "Dein Daumen tut gleich weh.", "Hast du nichts Besseres vor?",
+            "Klick ruhig weiter...", "Wir haben Zeit.", "Bist du ein Bot?", 
+            "Hallo? Noch da?", "Immer noch ja?", "Es reicht langsam.",
+            "Willst du mich ärgern?", "Ich gebe nicht auf.", "Du auch nicht, was?"
+        ];
+
+        // Verrückte Füll-Sprüche für die Mitte
+        const fillerWords = [
+            "DRÜCK MICH", "BAM!", "ZACK!", "NOCHMAL", "WEITER", "NICHT AUFGEBEN",
+            "FÜHLST DU ES?", "KLICK KLICK", "SCHNELLER!", "FAST DA (LÜGE)",
+            "WARUM MACHST DU DAS?", "DEIN AKKU WIRD LEER", "OH MANN...", "WIRKLICH?"
+        ];
+
+        const styles = ['style-neon', 'style-cyber', 'style-glass', 'style-glitch'];
+
+        btn.addEventListener('click', (e) => {
+            clickCount++;
+
+            // Erstelle einen visuellen Klick-Effekt am Hintergrund
+            glow.style.left = (e.clientX - 150) + 'px';
+            glow.style.top = (e.clientY - 150) + 'px';
+            glow.style.background = `radial-gradient(circle, hsl(${Math.random() * 360}, 100%, 50%, 0.2) 0%, rgba(9,9,11,0) 70%)`;
+
+            if (clickCount >= maxClicks) {
+                // --- FINALE ---
+                btn.style.display = 'none';
+                finaleText.style.display = 'block';
+                
+                // Audio abspielen
+                audio.play().catch(e => console.log("Audio blockiert", e));
+
+                // Geisteskrankes Konfetti
+                var duration = 5 * 1000;
+                var animationEnd = Date.now() + duration;
+                var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+                function randomInRange(min, max) {
+                    return Math.random() * (max - min) + min;
+                }
+
+                var interval = setInterval(function() {
+                    var timeLeft = animationEnd - Date.now();
+
+                    if (timeLeft <= 0) {
+                        return clearInterval(interval);
+                    }
+
+                    var particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                }, 250);
+
+            } else {
+                // --- MUTATION DES BUTTONS ---
+                
+                // 1. Text ändern
+                if (clickCount < phrases.length) {
+                    btn.innerText = phrases[clickCount];
+                } else if (clickCount >= 90) {
+                    btn.innerText = `NUR NOCH ${maxClicks - clickCount} MAL!`;
+                } else {
+                    const randomWord = fillerWords[Math.floor(Math.random() * fillerWords.length)];
+                    btn.innerText = `${randomWord}\n(${clickCount}/100)`;
+                }
+
+                // 2. Basis-Klasse ändern
+                btn.className = styles[Math.floor(Math.random() * styles.length)];
+
+                // 3. Form völlig zerstören/verändern (Liquid-Effekt)
+                if(!btn.classList.contains('style-cyber')) {
+                    const r1 = Math.floor(Math.random() * 50) + 10;
+                    const r2 = Math.floor(Math.random() * 50) + 10;
+                    const r3 = Math.floor(Math.random() * 50) + 10;
+                    const r4 = Math.floor(Math.random() * 50) + 10;
+                    btn.style.borderRadius = `${r1}% ${r2}% ${r3}% ${r4}%`;
+                }
+
+                // 4. Farben dynamisch ändern (Hue Rotate)
+                const randomHue = Math.floor(Math.random() * 360);
+                btn.style.filter = `hue-rotate(${randomHue}deg)`;
+
+                // 5. Größe leicht variieren
+                const randomScale = 0.9 + (Math.random() * 0.3); // Zwischen 0.9 und 1.2
+                const randomRotate = (Math.random() * 10) - 5; // Zwischen -5deg und +5deg
+                btn.style.transform = `scale(${randomScale}) rotate(${randomRotate}deg)`;
+            }
+        });
+    </script>
+</body>
+</html>
